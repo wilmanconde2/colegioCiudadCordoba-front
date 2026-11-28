@@ -23,7 +23,7 @@ function parseAdmitido(row) {
 async function readAdmitidos() {
   const response = await fetch(ADMITIDOS_JSON_URL, {
     method: 'GET',
-    cache: 'force-cache',
+    cache: 'no-cache',
   });
 
   if (!response.ok) {
@@ -45,9 +45,8 @@ async function readAdmitidos() {
 
 export function loadAdmitidos() {
   if (!admitidosPromise) {
-    admitidosPromise = readAdmitidos().catch((error) => {
+    admitidosPromise = readAdmitidos().finally(() => {
       admitidosPromise = undefined;
-      throw error;
     });
   }
 
