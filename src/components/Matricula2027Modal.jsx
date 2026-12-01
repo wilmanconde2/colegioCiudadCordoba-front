@@ -82,7 +82,7 @@ export default function Matricula2027Modal({ onClose }) {
         </button>
         <img
           className='Matricula2027Modal__poster'
-          src='/matricula2027-v3.png'
+          src='/matricula2027-v4.png'
           alt=''
           width='1448'
           height='1086'
