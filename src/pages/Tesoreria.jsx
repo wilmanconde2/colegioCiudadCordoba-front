@@ -17,7 +17,7 @@ const Tesoreria = () => {
       <div className='fullContainerCostos'>
         <h1>Costos Educativos y Medios de Pago</h1>
         <div className='imgCostosContainer'>
-          <img src={CLOUDINARY_ASSETS.costos2026} alt='costos2025' className='imgCostos' width='2000' height='1308' />
+          <img src={CLOUDINARY_ASSETS.costos} alt='costos' className='imgCostos' width='2000' height='1308' />
         </div>
         <div className='infoCostos'>
           <h2>Medios de pago:</h2>

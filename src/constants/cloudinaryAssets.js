@@ -31,7 +31,7 @@ export const CLOUDINARY_ASSETS = {
   comercial: imageUrl('comercial_cl', 1200),
   industrial: imageUrl('industrial_cl', 1200),
   pqrs: imageUrl('v1791500376/pqrs_cl', 1000),
-  costos2026: imageUrl('v1786813633/costos2026_cl', 1600),
+  costos: imageUrl('v1796702222/costos_cl.png', 1600),
   inscripcionesHero: imageUrl('v1788822950/inscripcionesHero_cl', 1600),
   inscripcionesClase: imageUrl('v1788823066/inscripcionesClase_cl', 1200),
   inscripcionesDeporte: imageUrl('v1788823706/inscripcionesDeporte_cl', 1200),
