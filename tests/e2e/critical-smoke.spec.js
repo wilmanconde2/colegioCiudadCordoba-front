@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { expect, test } from '@playwright/test';
 import { announcementModalConfig } from '../../src/constants/announcementModal.js';
+import { disabledAnnouncement, enabledAnnouncement } from '../fixtures/announcement.js';
 
 const syntheticStudent = {
   nombre1: 'Valentina',
@@ -21,8 +22,103 @@ const syntheticAdmitido = {
 };
 
 async function dismissAnnouncementPopup(page) {
-  const close = page.getByRole('dialog').getByRole('button', { name: /cerrar/i });
-  await page.addLocatorHandler(close, () => close.click());
+  const dialog = announcementDialog(page);
+  await page.addLocatorHandler(dialog, () => dialog.getByRole('button', { name: 'Cerrar anuncio institucional' }).click());
+}
+
+function announcementDialog(page) {
+  return page.getByRole('dialog', { name: 'Anuncio institucional' });
+}
+
+async function openWithAnnouncementFixture(page, announcement) {
+  const modulePath = '**/src/constants/announcementModal.js*';
+  await page.route(modulePath, (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `export const announcementModalConfig = ${JSON.stringify(announcement)};`,
+  }));
+  await page.route(`**${announcement.imageSrc}`, (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="${announcement.imageWidth}" height="${announcement.imageHeight}"><rect width="100%" height="100%" fill="navy"/></svg>`,
+  }));
+  await Promise.all([page.waitForResponse(modulePath), page.goto('/')]);
+}
+
+function observeAnnouncementPage(page) {
+  const errors = [];
+  const imageRequests = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('request', (request) => {
+    if (request.resourceType() === 'image') imageRequests.push(request.url());
+  });
+  return { errors, imageRequests };
+}
+
+async function expectBackgroundUnlocked(page) {
+  expect(await page.locator('body').evaluate((element) => element.style.overflow)).toBe('');
+  await expect(page.locator('#root')).toHaveJSProperty('inert', false);
+}
+
+function requestedPoster(page, imageRequests, imageSrc) {
+  const url = new URL(imageSrc, page.url());
+  url.hash = '';
+  return imageRequests.includes(url.href);
+}
+
+async function expectEnabledAnnouncement(page, announcement, imageRequests, closeWithEscape = false) {
+  const dialog = announcementDialog(page);
+  const close = dialog.getByRole('button', { name: 'Cerrar anuncio institucional' });
+  const image = dialog.getByRole('img', { name: announcement.imageAlt });
+  const backdrop = page.locator('.AnnouncementModal__backdrop');
+  await expect(backdrop).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(dialog).toHaveAttribute('data-announcement-id', announcement.id);
+  await expect(image).toHaveAttribute('src', announcement.imageSrc);
+  expect(await image.getAttribute('width')).toBe(announcement.imageWidth?.toString() ?? null);
+  expect(await image.getAttribute('height')).toBe(announcement.imageHeight?.toString() ?? null);
+  await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
+  expect(requestedPoster(page, imageRequests, announcement.imageSrc)).toBe(true);
+  expect(await page.locator('body').evaluate((element) => element.style.overflow)).toBe('hidden');
+  await expect(page.locator('#root')).toHaveJSProperty('inert', true);
+
+  const viewport = page.viewportSize();
+  const imageBox = await image.boundingBox();
+  expect(imageBox).not.toBeNull();
+  expect(imageBox.x).toBeGreaterThanOrEqual(0);
+  expect(imageBox.y).toBeGreaterThanOrEqual(0);
+  expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(viewport.width + 0.5);
+  expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
+  await expect(close).toBeInViewport();
+
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(close).toBeFocused();
+
+  if (closeWithEscape) await page.keyboard.press('Escape');
+  else await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(backdrop).toHaveCount(0);
+  await expectBackgroundUnlocked(page);
+  await expect(page.getByRole('navigation')).toBeVisible();
+}
+
+async function expectDisabledAnnouncement(page, announcement, imageRequests) {
+  const admissions = page.getByRole('link', { name: 'Consultar admitidos' });
+  await expect(admissions).toBeVisible();
+  await expect(announcementDialog(page)).toHaveCount(0);
+  await expect(page.locator('.AnnouncementModal__backdrop, .AnnouncementModal__poster')).toHaveCount(0);
+  await expectBackgroundUnlocked(page);
+  await admissions.focus();
+  await expect(admissions).toBeFocused();
+  await admissions.press('Enter');
+  await expect(page).toHaveURL(/\/admisiones$/);
+  await expect(page.getByRole('heading', { name: 'Consulta de admitidos' })).toBeVisible();
+  if (announcement.imageSrc) expect(requestedPoster(page, imageRequests, announcement.imageSrc)).toBe(false);
 }
 
 const announcementViewports = [
@@ -35,44 +131,32 @@ const announcementViewports = [
 ];
 
 for (const viewport of announcementViewports) {
-  test(`el anuncio institucional funciona en ${viewport.width}x${viewport.height}`, async ({ page }) => {
-    const consoleErrors = [];
-    const imageRequests = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
-    });
-    page.on('request', (request) => {
-      if (request.resourceType() === 'image') imageRequests.push(request.url());
-    });
-
+  test(`el anuncio de prueba habilitado funciona en ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    const { errors, imageRequests } = observeAnnouncementPage(page);
     await page.setViewportSize(viewport);
-    await page.goto('/');
-
-    const dialog = page.getByRole('dialog', { name: 'Anuncio institucional' });
-    const image = dialog.getByRole('img', { name: announcementModalConfig.imageAlt });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAttribute('data-announcement-id', announcementModalConfig.id);
-    await expect(image).toHaveAttribute('src', announcementModalConfig.imageSrc);
-    await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
-    expect(imageRequests.some((url) => url.endsWith(announcementModalConfig.imageSrc))).toBe(true);
-    expect(await page.locator('body').evaluate((element) => element.style.overflow)).toBe('hidden');
-    expect(await page.locator('#root').evaluate((element) => element.inert)).toBe(true);
-
-    const imageBox = await image.boundingBox();
-    expect(imageBox).not.toBeNull();
-    expect(imageBox.x).toBeGreaterThanOrEqual(0);
-    expect(imageBox.y).toBeGreaterThanOrEqual(0);
-    expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(viewport.width + 0.5);
-    expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
-
-    await dialog.getByRole('button', { name: 'Cerrar anuncio institucional' }).click();
-    await expect(dialog).toHaveCount(0);
-    expect(await page.locator('body').evaluate((element) => element.style.overflow)).toBe('');
-    expect(await page.locator('#root').evaluate((element) => element.inert)).toBe(false);
-    await expect(page.getByRole('navigation')).toBeVisible();
-    expect(consoleErrors).toEqual([]);
+    await openWithAnnouncementFixture(page, enabledAnnouncement);
+    await expectEnabledAnnouncement(page, enabledAnnouncement, imageRequests, viewport.width === 1920);
+    expect(errors).toEqual([]);
   });
 }
+
+test('el anuncio de prueba deshabilitado deja la página utilizable', async ({ page }) => {
+  const { errors, imageRequests } = observeAnnouncementPage(page);
+  await openWithAnnouncementFixture(page, disabledAnnouncement);
+  await expectDisabledAnnouncement(page, disabledAnnouncement, imageRequests);
+  expect(errors).toEqual([]);
+});
+
+test('Inicio respeta la configuración efectiva del anuncio institucional', async ({ page }) => {
+  const { errors, imageRequests } = observeAnnouncementPage(page);
+  await page.goto('/');
+  if (announcementModalConfig.enabled) {
+    await expectEnabledAnnouncement(page, announcementModalConfig, imageRequests);
+  } else {
+    await expectDisabledAnnouncement(page, announcementModalConfig, imageRequests);
+  }
+  expect(errors).toEqual([]);
+});
 
 test('E2E-01: la página principal y su navegación cargan', async ({ page }) => {
   await page.goto('/');

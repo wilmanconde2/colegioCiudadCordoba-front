@@ -1,25 +1,29 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InicioContent } from './Inicio';
 import { CARD_IMGS } from '../constants/inicio';
-import { announcementModalConfig } from '../constants/announcementModal';
+import { disabledAnnouncement, enabledAnnouncement } from '../../tests/fixtures/announcement';
 
-const announcementModalMock = vi.hoisted(() => vi.fn(({ onClose }) => (
-  <button type='button' onClick={onClose}>Cerrar anuncio simulado</button>
-)));
+const getAnnouncementConfig = vi.hoisted(() => vi.fn());
 
-vi.mock('../components/AnnouncementModal', () => ({ default: announcementModalMock }));
+vi.mock('../constants/announcementModal', () => ({
+  get announcementModalConfig() {
+    return getAnnouncementConfig();
+  },
+}));
 vi.mock('../constants/inicio', async importOriginal => ({
   ...await importOriginal(),
   REPORTE_OPCIONES: [{ label: 'Sample report', value: 'https://example.org/report' }],
   RECUPERACION_OPCIONES: [{ label: 'Sample grade', value: 'https://example.org/grade' }],
 }));
 
+beforeEach(() => {
+  getAnnouncementConfig.mockReset().mockReturnValue(disabledAnnouncement);
+});
+
 afterEach(() => {
-  announcementModalConfig.enabled = true;
-  announcementModalMock.mockClear();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -29,22 +33,27 @@ function homepage(flags = {}) {
 }
 
 it('monta el anuncio activo con su configuración y permite cerrarlo', async () => {
+  getAnnouncementConfig.mockReturnValue(enabledAnnouncement);
   render(homepage());
 
-  expect(announcementModalMock).toHaveBeenCalledTimes(1);
-  expect(announcementModalMock.mock.calls[0][0].announcement).toBe(announcementModalConfig);
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Cerrar anuncio simulado' }));
-  expect(screen.queryByRole('button', { name: 'Cerrar anuncio simulado' })).toBeNull();
+  const dialog = screen.getByRole('dialog', { name: 'Anuncio institucional' });
+  expect(dialog.dataset.announcementId).toBe(enabledAnnouncement.id);
+  expect(screen.getByRole('img', { name: enabledAnnouncement.imageAlt }).getAttribute('src'))
+    .toBe(enabledAnnouncement.imageSrc);
+  expect(document.body.style.overflow).toBe('hidden');
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Cerrar anuncio institucional' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.body.style.overflow).toBe('');
 });
 
 it('no monta el popup ni genera efectos del modal cuando está desactivado', () => {
-  announcementModalConfig.enabled = false;
   render(homepage());
 
-  expect(announcementModalMock).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.body.style.overflow).toBe('');
   expect(document.querySelector('.AnnouncementModal__backdrop')).toBeNull();
-  expect(document.querySelector(`img[src="${announcementModalConfig.imageSrc}"]`)).toBeNull();
+  expect(screen.queryByRole('img', { name: disabledAnnouncement.imageAlt })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Consultar admitidos' }).getAttribute('href')).toBe('/admisiones');
 });
 
 it('wires configured report, recovery and schedule controls independently of live flags', async () => {

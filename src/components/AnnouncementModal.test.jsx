@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import AnnouncementModal from './AnnouncementModal';
-import { announcementModalConfig } from '../constants/announcementModal';
+import { enabledAnnouncement } from '../../tests/fixtures/announcement';
 
-function renderWithRoot(announcement = announcementModalConfig, onClose = vi.fn()) {
+function renderWithRoot(announcement = enabledAnnouncement, onClose = vi.fn()) {
   const root = document.createElement('div');
   root.id = 'root';
   document.body.append(root);
@@ -36,11 +36,11 @@ describe('AnnouncementModal', () => {
     const { root } = renderWithRoot();
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
     const dialog = screen.getByRole('dialog', { name: 'Anuncio institucional' });
-    const image = screen.getByRole('img', { name: announcementModalConfig.imageAlt });
+    const image = screen.getByRole('img', { name: enabledAnnouncement.imageAlt });
 
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.dataset.announcementId).toBe(announcementModalConfig.id);
-    expect(image.getAttribute('src')).toBe(announcementModalConfig.imageSrc);
+    expect(dialog.dataset.announcementId).toBe(enabledAnnouncement.id);
+    expect(image.getAttribute('src')).toBe(enabledAnnouncement.imageSrc);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /cerrar/i }));
     expect(root.inert).toBe(true);
     expect(document.body.style.overflow).toBe('hidden');
