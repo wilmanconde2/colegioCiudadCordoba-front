@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { expect, test } from '@playwright/test';
+import { announcementModalConfig } from '../../src/constants/announcementModal.js';
 
 const syntheticStudent = {
   nombre1: 'Valentina',
@@ -19,15 +20,64 @@ const syntheticAdmitido = {
   observacion: 'Admitida para el año lectivo.',
 };
 
-async function dismissEnrollmentPopup(page) {
+async function dismissAnnouncementPopup(page) {
   const close = page.getByRole('dialog').getByRole('button', { name: /cerrar/i });
   await page.addLocatorHandler(close, () => close.click());
+}
+
+const announcementViewports = [
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 768, height: 1024 },
+  { width: 440, height: 956 },
+  { width: 390, height: 844 },
+  { width: 360, height: 800 },
+];
+
+for (const viewport of announcementViewports) {
+  test(`el anuncio institucional funciona en ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    const consoleErrors = [];
+    const imageRequests = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('request', (request) => {
+      if (request.resourceType() === 'image') imageRequests.push(request.url());
+    });
+
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+
+    const dialog = page.getByRole('dialog', { name: 'Anuncio institucional' });
+    const image = dialog.getByRole('img', { name: announcementModalConfig.imageAlt });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('data-announcement-id', announcementModalConfig.id);
+    await expect(image).toHaveAttribute('src', announcementModalConfig.imageSrc);
+    await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
+    expect(imageRequests.some((url) => url.endsWith(announcementModalConfig.imageSrc))).toBe(true);
+    expect(await page.locator('body').evaluate((element) => element.style.overflow)).toBe('hidden');
+    expect(await page.locator('#root').evaluate((element) => element.inert)).toBe(true);
+
+    const imageBox = await image.boundingBox();
+    expect(imageBox).not.toBeNull();
+    expect(imageBox.x).toBeGreaterThanOrEqual(0);
+    expect(imageBox.y).toBeGreaterThanOrEqual(0);
+    expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(viewport.width + 0.5);
+    expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
+
+    await dialog.getByRole('button', { name: 'Cerrar anuncio institucional' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.locator('body').evaluate((element) => element.style.overflow)).toBe('');
+    expect(await page.locator('#root').evaluate((element) => element.inert)).toBe(false);
+    await expect(page.getByRole('navigation')).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
 }
 
 test('E2E-01: la página principal y su navegación cargan', async ({ page }) => {
   await page.goto('/');
 
-  await dismissEnrollmentPopup(page);
+  await dismissAnnouncementPopup(page);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.getByRole('navigation')).toBeVisible();
@@ -38,7 +88,7 @@ test('E2E-01: la página principal y su navegación cargan', async ({ page }) =>
 
 test('Circular inicia una descarga PDF en el navegador', async ({ page }) => {
   await page.goto('/tests/fixtures/circular.html');
-  await dismissEnrollmentPopup(page);
+  await dismissAnnouncementPopup(page);
   const circular = page.getByRole('button', { name: 'Descargar' });
   const pending = page.waitForEvent('download');
   await circular.click();
@@ -90,7 +140,7 @@ test('E2E-04: el chatbot envía una sola consulta al endpoint canónico', async 
     await route.fulfill({ json: { answer: 'Respuesta controlada del asistente.' } });
   });
   await page.goto('/');
-  await dismissEnrollmentPopup(page);
+  await dismissAnnouncementPopup(page);
 
   await page.getByRole('button', { name: 'Abrir asistente virtual del colegio' }).click();
   await page.getByRole('textbox', { name: 'Pregunta para el asistente virtual' }).fill('¿Cómo pago?');
@@ -103,7 +153,7 @@ test('E2E-04: el chatbot envía una sola consulta al endpoint canónico', async 
 
 test('E2E-05: navega de Inicio a Tesorería y luego a Contacto', async ({ page }) => {
   await page.goto('/');
-  await dismissEnrollmentPopup(page);
+  await dismissAnnouncementPopup(page);
 
   await page.getByRole('link', { name: 'Ir a Tesorería' }).click();
   await expect(page).toHaveURL(/\/tesoreria$/);
@@ -119,7 +169,7 @@ test('E2E-06: consulta y selecciona un admitido sintético', async ({ page }) =>
     await route.fulfill({ json: [syntheticAdmitido] });
   });
   await page.goto('/');
-  await dismissEnrollmentPopup(page);
+  await dismissAnnouncementPopup(page);
   await page.getByRole('link', { name: 'Consultar admitidos' }).click();
 
   await expect(page.getByRole('heading', { name: 'Consulta de admitidos' })).toBeVisible();

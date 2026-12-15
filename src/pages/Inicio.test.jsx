@@ -4,8 +4,13 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { InicioContent } from './Inicio';
 import { CARD_IMGS } from '../constants/inicio';
+import { announcementModalConfig } from '../constants/announcementModal';
 
-vi.mock('../components/Matricula2027Modal', () => ({ default: () => null }));
+const announcementModalMock = vi.hoisted(() => vi.fn(({ onClose }) => (
+  <button type='button' onClick={onClose}>Cerrar anuncio simulado</button>
+)));
+
+vi.mock('../components/AnnouncementModal', () => ({ default: announcementModalMock }));
 vi.mock('../constants/inicio', async importOriginal => ({
   ...await importOriginal(),
   REPORTE_OPCIONES: [{ label: 'Sample report', value: 'https://example.org/report' }],
@@ -13,6 +18,8 @@ vi.mock('../constants/inicio', async importOriginal => ({
 }));
 
 afterEach(() => {
+  announcementModalConfig.enabled = true;
+  announcementModalMock.mockClear();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -20,6 +27,25 @@ afterEach(() => {
 function homepage(flags = {}) {
   return <MemoryRouter><InicioContent {...flags} /></MemoryRouter>;
 }
+
+it('monta el anuncio activo con su configuración y permite cerrarlo', async () => {
+  render(homepage());
+
+  expect(announcementModalMock).toHaveBeenCalledTimes(1);
+  expect(announcementModalMock.mock.calls[0][0].announcement).toBe(announcementModalConfig);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Cerrar anuncio simulado' }));
+  expect(screen.queryByRole('button', { name: 'Cerrar anuncio simulado' })).toBeNull();
+});
+
+it('no monta el popup ni genera efectos del modal cuando está desactivado', () => {
+  announcementModalConfig.enabled = false;
+  render(homepage());
+
+  expect(announcementModalMock).not.toHaveBeenCalled();
+  expect(document.body.style.overflow).toBe('');
+  expect(document.querySelector('.AnnouncementModal__backdrop')).toBeNull();
+  expect(document.querySelector(`img[src="${announcementModalConfig.imageSrc}"]`)).toBeNull();
+});
 
 it('wires configured report, recovery and schedule controls independently of live flags', async () => {
   vi.stubEnv('BASE_URL', '/school/');
