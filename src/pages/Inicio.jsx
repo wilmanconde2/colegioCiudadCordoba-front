@@ -11,7 +11,8 @@ import { NavLink } from 'react-router';
 // eslint-disable-next-line no-unused-vars
 import BuscadorCursoCard from '../components/BuscadorCursoCard';
 import { ROUTE_METADATA } from '../constants/seo';
-import Matricula2027Modal from '../components/Matricula2027Modal';
+import AnnouncementModal from '../components/AnnouncementModal';
+import { announcementModalConfig } from '../constants/announcementModal';
 
 import {
   CARRUSEL_IMAGES,
@@ -36,8 +37,10 @@ export function InicioContent({ mostrarCircularEspecial, mostrarCircular, mostra
   useTitulo(ROUTE_METADATA['/'].title, ROUTE_METADATA['/'].description);
 
   const { currentImageIndex } = useCarrusel(CARRUSEL_IMAGES);
-  const [showMatriculaModal, setShowMatriculaModal] = useState(true);
-  const closeMatriculaModal = useCallback(() => setShowMatriculaModal(false), []);
+  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = useState(
+    announcementModalConfig.enabled,
+  );
+  const closeAnnouncementModal = useCallback(() => setIsAnnouncementModalOpen(false), []);
   const [selectedReportUrl, setSelectedReportUrl] = useState('');
 
   const handleReportSelectChange = (e) => {
@@ -70,7 +73,12 @@ export function InicioContent({ mostrarCircularEspecial, mostrarCircular, mostra
 
   return (
     <div className='fullContainer'>
-      {showMatriculaModal && <Matricula2027Modal onClose={closeMatriculaModal} />}
+      {announcementModalConfig.enabled && isAnnouncementModalOpen && (
+        <AnnouncementModal
+          announcement={announcementModalConfig}
+          onClose={closeAnnouncementModal}
+        />
+      )}
       {/* TEMPORAL: Circular especial por la situación actual en Cali. */}
       {mostrarCircularEspecial && (
         <CardInformation

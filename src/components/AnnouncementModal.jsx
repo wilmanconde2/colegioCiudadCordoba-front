@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function Matricula2027Modal({ onClose }) {
+export default function AnnouncementModal({ announcement, onClose }) {
   const closeButtonRef = useRef(null);
+  const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const titleId = useId();
-  const descriptionId = useId();
 
   useEffect(() => {
     const root = document.getElementById('root');
@@ -31,7 +31,7 @@ export default function Matricula2027Modal({ onClose }) {
       }
 
       if (event.key !== 'Tab') return;
-      const focusable = document.querySelector('.Matricula2027Modal__dialog')
+      const focusable = dialogRef.current
         ?.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
       if (!focusable?.length) return;
       const first = focusable[0];
@@ -58,34 +58,31 @@ export default function Matricula2027Modal({ onClose }) {
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className='Matricula2027Modal__backdrop'>
+    <div className='AnnouncementModal__backdrop'>
       <section
-        className='Matricula2027Modal__dialog'
+        ref={dialogRef}
+        className='AnnouncementModal__dialog'
         role='dialog'
         aria-modal='true'
         aria-labelledby={titleId}
-        aria-describedby={descriptionId}
+        data-announcement-id={announcement.id}
       >
-        <h2 id={titleId} className='visually-hidden'>Matrículas 2027</h2>
-        <p id={descriptionId} className='visually-hidden'>
-          Información de matrículas 2027: valor ordinario, fechas para primaria y bachillerato
-          privados, y matrícula extraordinaria con recargo, según el aviso institucional.
-        </p>
+        <h2 id={titleId} className='visually-hidden'>Anuncio institucional</h2>
         <button
           ref={closeButtonRef}
-          className='Matricula2027Modal__close'
+          className='AnnouncementModal__close'
           type='button'
-          aria-label='Cerrar información de matrículas 2027'
+          aria-label='Cerrar anuncio institucional'
           onClick={onClose}
         >
           <span aria-hidden='true'>×</span>
         </button>
         <img
-          className='Matricula2027Modal__poster'
-          src='/matricula2027-v4.png'
-          alt=''
-          width='1448'
-          height='1086'
+          className='AnnouncementModal__poster'
+          src={announcement.imageSrc}
+          alt={announcement.imageAlt}
+          width={announcement.imageWidth}
+          height={announcement.imageHeight}
           decoding='async'
           fetchPriority='high'
         />

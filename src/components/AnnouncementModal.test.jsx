@@ -2,9 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import Matricula2027Modal from './Matricula2027Modal';
+import AnnouncementModal from './AnnouncementModal';
+import { enabledAnnouncement } from '../../tests/fixtures/announcement';
 
-function renderWithRoot(onClose = vi.fn()) {
+function renderWithRoot(announcement = enabledAnnouncement, onClose = vi.fn()) {
   const root = document.createElement('div');
   root.id = 'root';
   document.body.append(root);
@@ -13,7 +14,15 @@ function renderWithRoot(onClose = vi.fn()) {
     return (
       <>
         <button type='button' onClick={() => setOpen(true)}>Abrir</button>
-        {open && <Matricula2027Modal onClose={() => { onClose(); setOpen(false); }} />}
+        {open && (
+          <AnnouncementModal
+            announcement={announcement}
+            onClose={() => {
+              onClose();
+              setOpen(false);
+            }}
+          />
+        )}
       </>
     );
   }
@@ -21,17 +30,17 @@ function renderWithRoot(onClose = vi.fn()) {
   return { ...view, root, trigger: root.querySelector('button'), onClose };
 }
 
-describe('Matricula2027Modal', () => {
-  it('muestra un diálogo accesible con la imagen pública y bloquea el fondo', async () => {
+describe('AnnouncementModal', () => {
+  it('muestra el anuncio configurado, bloquea el fondo y restaura el estado al cerrar', async () => {
     const user = userEvent.setup();
     const { root } = renderWithRoot();
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
-    const dialog = screen.getByRole('dialog', { name: /\S/ });
-    const image = dialog.querySelector('img');
+    const dialog = screen.getByRole('dialog', { name: 'Anuncio institucional' });
+    const image = screen.getByRole('img', { name: enabledAnnouncement.imageAlt });
 
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
-    expect(image.getAttribute('src')).toMatch(/\S/);
+    expect(dialog.dataset.announcementId).toBe(enabledAnnouncement.id);
+    expect(image.getAttribute('src')).toBe(enabledAnnouncement.imageSrc);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /cerrar/i }));
     expect(root.inert).toBe(true);
     expect(document.body.style.overflow).toBe('hidden');
@@ -64,5 +73,25 @@ describe('Matricula2027Modal', () => {
     expect(close).toBe(document.activeElement);
     await user.tab({ shift: true });
     expect(close).toBe(document.activeElement);
+  });
+
+  it('reutiliza el mismo comportamiento con otra configuración', async () => {
+    const user = userEvent.setup();
+    const anotherAnnouncement = {
+      id: 'evento-institucional',
+      imageSrc: '/evento-institucional.webp',
+      imageAlt: 'Invitación a un evento institucional',
+      imageWidth: 1200,
+      imageHeight: 800,
+    };
+    renderWithRoot(anotherAnnouncement);
+    await user.click(screen.getByRole('button', { name: 'Abrir' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Anuncio institucional' });
+    const image = screen.getByRole('img', { name: anotherAnnouncement.imageAlt });
+    expect(dialog.dataset.announcementId).toBe(anotherAnnouncement.id);
+    expect(image.getAttribute('src')).toBe(anotherAnnouncement.imageSrc);
+    expect(image.getAttribute('width')).toBe('1200');
+    expect(image.getAttribute('height')).toBe('800');
   });
 });
