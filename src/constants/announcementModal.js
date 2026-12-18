@@ -1,9 +1,9 @@
 export const announcementModalConfig = {
   enabled: true,
-  id: 'matriculas-2027',
-  imageSrc: '/matricula2027-v4.png',
+  id: 'receso-2027',
+  imageSrc: '/infoReceso.png',
   imageAlt:
-    'Información de matrículas 2027: valor ordinario, fechas para primaria y bachillerato privados, y matrícula extraordinaria con recargo, según el aviso institucional.',
-  imageWidth: 1448,
-  imageHeight: 1086,
+    'Receso de Navidad y Año Nuevo. Las actividades laborales se retoman el martes 12 de enero de 2027 y los estudiantes regresan a clases el lunes 1 de febrero de 2027.',
+  imageWidth: 1122,
+  imageHeight: 1402,
 };
