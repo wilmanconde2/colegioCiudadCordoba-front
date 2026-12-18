@@ -39,6 +39,26 @@ test('la función recibe historial y resuelve referencias de seguimiento', async
   assert.match(body.answer, /wa\.me\/573104280125/);
 });
 
+test('el endpoint responde costos vigentes y seguimientos sin invocar proveedores externos', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unexpected external request');
+  });
+  const current = await request({ message: '¿Cuánto cuesta la matrícula?' });
+  const followUp = await request({
+    message: '¿Y la pensión?',
+    history: [
+      { role: 'user', text: '¿Cuánto cuesta la matrícula para grado 7 en 2026?' },
+      { role: 'assistant', text: 'La respuesta anterior fue local.' },
+    ],
+  });
+
+  assert.equal(JSON.parse(current.body).source, 'local');
+  assert.match(JSON.parse(current.body).answer, /\$407\.000/);
+  assert.equal(JSON.parse(followUp.body).source, 'local');
+  assert.match(JSON.parse(followUp.body).answer, /Pensión 2026 para grado 7°/);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
 test('la función ignora elementos inválidos del historial', async () => {
   const response = await request({
     message: '¿El colegio tiene ruta?',

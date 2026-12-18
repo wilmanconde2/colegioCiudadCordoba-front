@@ -46,6 +46,7 @@ test('preserva exports, orden y contenido completo del knowledge', () => {
     'vision',
     'jornadas',
     'pagos',
+    'costos-educativos-2027',
     'matricula-2026',
     'inscripciones-2027',
     'pension-preescolar-primaria',
@@ -64,10 +65,10 @@ test('preserva exports, orden y contenido completo del knowledge', () => {
     'perfiles',
     'historia-resumen',
   ]);
-  assert.equal(hash(knowledge.KNOWLEDGE_ENTRIES), '80c7b4f1081af5253da64e55c2d37b4fc81d708c14741324a8788e0d918075ab');
+  assert.equal(hash(knowledge.KNOWLEDGE_ENTRIES), 'dc74e18aa8b3e5e886cd4819700c7db2459d0e16079e1843e4d245565f0ebdb9');
   assert.equal(hash(knowledge.TEACHERS), 'b0521b08aaabfdb28da11d156109db7496cfeb894903a365b13e071b6affd287');
   assert.equal(hash(knowledge.GROUP_DIRECTORS), 'c2fbb365bfa65ce64aa103cf49ee442ceeaf02c33317f2013ffe60d6b712d1dc');
-  assert.equal(hash(knowledge.SCHOOL_CONTEXT), 'c621ca58c53361b7b7350b716ed996318d3bbceb1b28183c229f41a211989bb8');
+  assert.equal(hash(knowledge.SCHOOL_CONTEXT), '80a227da887e754bee2f2a32af6f346de53157702ad1ee9694258b116d9b2c62');
 });
 
 test('builders puros derivan el contenido desde los datos institucionales compartidos', () => {
@@ -109,4 +110,15 @@ test('retrieval conserva entradas críticas y contenido institucional existente'
   assert.match(admissions, /Inscripciones 2027/);
   assert.match(admissions, /Registro civil legible/);
   assert.match(calendar, /Grados grado 11: sábado 13 de diciembre\./);
+});
+
+test('recupera costos del año solicitado sin mezclar tarifas históricas', () => {
+  const current = retrieveRelevantContext('¿Cuánto cuesta la matrícula?');
+  const historical = retrieveRelevantContext('¿Cuánto costaba la matrícula y pensión en 2026?');
+  assert.match(current, /Costos educativos 2027/);
+  assert.match(current, /\$407\.000/);
+  assert.doesNotMatch(current, /\$387\.000|\$424\.340/);
+  assert.match(historical, /Matrícula 2026/);
+  assert.match(historical, /\$387\.000/);
+  assert.doesNotMatch(historical, /\$407\.000/);
 });

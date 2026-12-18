@@ -41,6 +41,23 @@ export const ENROLLMENT_2026 = Object.freeze({
   extraordinary: '$424.340',
 });
 
+// Tarifas publicadas en Inscripciones y en la pieza de Tesorería del año lectivo 2027.
+export const ENROLLMENT_2027 = Object.freeze({
+  ordinary: '$407.000',
+  extraordinary: '$446.113',
+  extraordinaryFrom: '12 de diciembre de 2026',
+  extraordinaryFromISO: '2026-12-12',
+});
+
+export const TUITION_PAYMENT_WINDOWS_2027 = Object.freeze([
+  'Días 1 a 3', 'Días 4 a 8', 'Desde el día 9',
+]);
+
+export const TUITION_GROUPS_2027 = freezeItems([
+  { label: 'Jardín a 6.º', amounts: Object.freeze(['$291.000', '$295.000', '$300.900']) },
+  { label: '7.º a 11.º', amounts: Object.freeze(['$311.000', '$315.000', '$321.300']) },
+]);
+
 const tuitionGroup = (discount, normal, late) => Object.freeze({ discount, normal, late });
 
 const PRE_PRIMARY_AND_PRIMARY_TUITION = tuitionGroup('$258.000', '$260.000', '$265.200');

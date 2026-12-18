@@ -26,6 +26,9 @@ const tokenize = (value = '') =>
 
 const unique = (items) => [...new Set(items.filter(Boolean))];
 
+const isYearScopedCostEntry = (entry) =>
+  /costos educativos 2027|matricula 2026|pension .*2026/i.test(entry.title);
+
 const getSearchText = (message, history = []) => {
   const recentHistory = Array.isArray(history)
     ? history
@@ -251,8 +254,20 @@ export const retrieveRelevantContext = (
   const baseSearchText = getSearchText(message, history);
   const intents = detectSemanticIntents(baseSearchText);
   const searchText = expandSearchText(baseSearchText, intents);
+  const requestedYears = [...new Set((message || '').match(/\b20\d{2}\b/g) ?? [])];
+  const requestedCostYear =
+    /matr[ií]cula|inscripci[oó]n|pensi[oó]n|mensualidad|costos educativos/i.test(message || '') &&
+    requestedYears.length === 1 &&
+    ['2026', '2027'].includes(requestedYears[0])
+      ? requestedYears[0]
+      : null;
 
-  const entries = KNOWLEDGE_ENTRIES.map((entry) => ({
+  const entries = KNOWLEDGE_ENTRIES
+    .filter((entry) => {
+      if (!requestedCostYear || !isYearScopedCostEntry(entry)) return true;
+      return entry.title.includes(requestedCostYear);
+    })
+    .map((entry) => ({
     entry,
     score: scoreKnowledgeEntry(entry, searchText, intents),
   }))

@@ -8,12 +8,12 @@ import { buildProviderMessages } from './prompt.js';
 const getSystemMessage = (message, history = []) =>
   buildProviderMessages(message, history).find((item) => item.role === 'system')?.content || '';
 
-test('recupera solo el contexto relevante de matrícula', () => {
+test('recupera el contexto vigente de matrícula sin año explícito', () => {
   const context = retrieveRelevantContext('¿Cuánto cuesta la matrícula?');
 
-  assert.match(context, /Matrícula 2026/i);
-  assert.match(context, /\$387\.000/);
-  assert.doesNotMatch(context, /HORARIO DE ATENCIÓN A PADRES/i);
+  assert.match(context, /Costos educativos 2027/i);
+  assert.match(context, /\$407\.000/);
+  assert.doesNotMatch(context, /HORARIO DE ATENCIÓN A PADRES|Matrícula 2026/i);
 });
 
 test('recupera contexto relevante de una persona sin cargar todos los docentes', () => {
