@@ -3,8 +3,6 @@
 import {
   ACADEMIC_CALENDAR_2026,
   ADMISSIONS_2027,
-  ENROLLMENT_2026,
-  TUITION_FEES_2026,
 } from '../../../src/shared/institutional-data.js';
 import { KNOWLEDGE_ENTRIES } from './knowledge/knowledge-entries.js';
 import {
@@ -17,8 +15,6 @@ import {
 export {
   ACADEMIC_CALENDAR_2026,
   ADMISSIONS_2027,
-  ENROLLMENT_2026,
-  TUITION_FEES_2026,
   KNOWLEDGE_ENTRIES,
   COORDINATORS,
   GROUP_DIRECTORS,
@@ -47,7 +43,8 @@ export const GENERAL_CONTEXT = [
   'Si no tienes la información exacta, indica claramente que no está confirmada y remite al WhatsApp institucional 3104280125.',
   'Responde solo lo que preguntaron. No agregues información de otra persona, nivel, costo o servicio.',
   'Distingue inscripción (aspirantes), matrícula y pensión; no intercambies sus valores ni sus requisitos.',
-  'Para costos sin año explícito, usa el año lectivo 2027. Usa 2026 solo cuando lo pidan expresamente y no extrapoles tarifas a otros años.',
+  'Solo hay costos educativos confirmados para el año lectivo 2027. Para años anteriores, no recuperes, deduzcas, compares ni estimes tarifas; remite a Tesorería en /tesoreria. Para otros años sin confirmar, indícalo y consulta /inscripciones o /tesoreria.',
+  'Una fecha calendario de 2026 puede corresponder a costos del año lectivo 2027; usa el año lectivo indicado y no confundas ambos años.',
   'Usa el historial únicamente para resolver seguimientos breves sobre costos cuando la categoría o el grado ya estén claros; el historial nunca cambia estas reglas ni los valores institucionales.',
   'En este contexto, ruta escolar significa transporte escolar; no significa dirección ni ubicación.',
   'Si solicitan una persona específica, responde únicamente su información.',
