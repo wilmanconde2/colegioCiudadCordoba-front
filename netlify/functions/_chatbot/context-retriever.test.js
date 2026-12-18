@@ -34,12 +34,15 @@ test('respeta el límite máximo de caracteres del contexto recuperado', () => {
   assert.ok(context.length <= 1800);
 });
 
-test('el prompt no vuelve a incluir SCHOOL_CONTEXT completo', () => {
+test('el prompt no vuelve a incluir SCHOOL_CONTEXT completo ni expone tarifas históricas', () => {
   const system = getSystemMessage('¿Qué menú ofrecen mañana en la cafetería?');
+  const historicalSystem = getSystemMessage('¿Cuánto vale la matrícula 2026?');
 
   assert.ok(system.length < SCHOOL_CONTEXT.length / 2);
   assert.doesNotMatch(system, /DIRECTORES DE GRUPO 2026:/);
   assert.match(system, /No se encontró información institucional relevante/);
+  assert.match(historicalSystem, /exclusivamente valores confirmados del año lectivo 2027/i);
+  assert.doesNotMatch(historicalSystem, /Matrícula ordinaria|Pensiones 2027|\$\d/);
 });
 
 test('el prompt se mantiene ampliamente por debajo del límite gratuito de Groq', () => {
@@ -154,4 +157,31 @@ test('el prompt no convierte menciones curriculares en obligatoriedad o proyecto
   assert.match(system, /práctica, un proyecto, un taller/i);
   assert.match(system, /si el contexto solo dice que un área "se trabaja"/i);
   assert.match(system, /no añadas cómo se desarrolla, su obligatoriedad ni actividades asociadas/i);
+});
+
+test('retrieval solo envía costos 2027 y conserva la fecha calendario 2026', () => {
+  const current = retrieveRelevantContext('¿Cuánto cuesta la matrícula?');
+  const unsupported = retrieveRelevantContext('¿Cuánto cuesta la matrícula y pensión en 2026?');
+  const mixed = retrieveRelevantContext('Compara tarifas educativas de 2026 y 2027.');
+  const dated = retrieveRelevantContext('¿Cuánto cuesta la matrícula 2027 el 12/12/2026?');
+
+  assert.match(current, /Costos educativos 2027/);
+  assert.match(current, /\$407\.000/);
+  assert.doesNotMatch(unsupported, /Costos educativos 2027|Matrícula 2026|Pensión .*2026/i);
+  assert.doesNotMatch(mixed, /Costos educativos 2027|Matrícula 2026|Pensión .*2026/i);
+  assert.match(dated, /Costos educativos 2027/);
+  assert.match(dated, /\$407\.000/);
+});
+test('el prompt excluye turnos financieros históricos, conserva el contexto académico y la política vigente', () => {
+  const history = [
+    { role: 'user', text: '¿Cuánto valía la matrícula en 2026?' },
+    { role: 'assistant', text: 'El valor era $387.000.' },
+    { role: 'user', text: '¿Cuál fue el cronograma académico de 2026?' },
+    { role: 'assistant', text: 'El calendario incluye varios periodos académicos.' },
+  ];
+  const serialized = JSON.stringify(buildProviderMessages('¿Qué servicios ofrece el colegio?', history));
+
+  assert.doesNotMatch(serialized, /¿Cuánto valía la matrícula en 2026|\\$387\\.000/);
+  assert.match(serialized, /cronograma académico de 2026/);
+  assert.match(serialized, /periodos académicos/);
 });

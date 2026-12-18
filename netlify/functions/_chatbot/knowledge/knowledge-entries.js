@@ -3,15 +3,12 @@ import {
   ENROLLMENT_2027,
   TUITION_GROUPS_2027,
   TUITION_PAYMENT_WINDOWS_2027,
-  TUITION_FEES_2026,
 } from '../../../../src/shared/institutional-data.js';
 import {
   buildAdmissionsKnowledge,
   buildCalendarKnowledge,
   buildCoordinationKnowledge,
-  buildEnrollmentKnowledge,
   buildPsychologyKnowledge,
-  buildTuitionKnowledge,
 } from './builders.js';
 
 export const KNOWLEDGE_ENTRIES = [
@@ -69,7 +66,7 @@ export const KNOWLEDGE_ENTRIES = [
     title: 'Costos educativos 2027 (Inscripciones y Tesorería)',
     keywords: ['costos educativos', 'tarifas educativas', 'matricula', 'matriculas', 'pension', 'pensiones'],
     answer: [
-      'Los costos 2027 son los vigentes para el año lectivo 2027; los de 2026 son históricos.',
+      'La información financiera confirmada en esta base corresponde exclusivamente al año lectivo 2027.',
       `Matrícula ordinaria: ${ENROLLMENT_2027.ordinary}; extraordinaria: ${ENROLLMENT_2027.extraordinary} desde el ${ENROLLMENT_2027.extraordinaryFrom}.`,
       'Pensiones por día calendario:',
       ...TUITION_GROUPS_2027.map(({ label, amounts }) =>
@@ -79,40 +76,10 @@ export const KNOWLEDGE_ENTRIES = [
     ].join('\n'),
   },
   {
-    id: 'matricula-2026',
-    title: 'Matrícula 2026',
-    keywords: ['matricula 2026', 'matricula ordinaria 2026', 'matricula extraordinaria 2026'],
-    answer: buildEnrollmentKnowledge(),
-  },
-  {
     id: 'inscripciones-2027',
     title: 'Inscripciones 2027',
     keywords: ['inscripciones 2027', 'inscripcion 2027', 'cupos 2027', 'cupo 2027', 'ano lectivo 2027'],
     answer: buildAdmissionsKnowledge(),
-  },
-  {
-    id: 'pension-preescolar-primaria',
-    title: 'Pensión Jardín, Transición y Primaria 2026',
-    keywords: ['pension jardin 2026', 'pensión jardín 2026', 'pension transicion 2026', 'pensión transición 2026', 'pension primero 2026', 'pension segundo 2026', 'pension tercero 2026', 'pension cuarto 2026', 'pension quinto 2026', 'primaria 2026', 'jardin 2026', 'transicion 2026', 'primero 2026', 'segundo 2026', 'tercero 2026', 'cuarto 2026', 'quinto 2026'],
-    answer: buildTuitionKnowledge(
-      'Jardín, Transición y grados 1°, 2°, 3°, 4° y 5°',
-      TUITION_FEES_2026.jardin,
-    ),
-  },
-  {
-    id: 'pension-sexto',
-    title: 'Pensión grado 6° 2026',
-    keywords: ['pension sexto 2026', 'pensión sexto 2026', 'grado 6 2026', 'grado sexto 2026', 'sexto 2026'],
-    answer: buildTuitionKnowledge('grado 6°', TUITION_FEES_2026.sexto),
-  },
-  {
-    id: 'pension-7-11',
-    title: 'Pensión grados 7° a 11° 2026',
-    keywords: ['pension septimo 2026', 'pensión séptimo 2026', 'pension octavo 2026', 'pension noveno 2026', 'pension decimo 2026', 'pension once 2026', 'septimo 2026', 'séptimo 2026', 'octavo 2026', 'noveno 2026', 'decimo 2026', 'décimo 2026', 'once 2026', 'grado 7 2026', 'grado 8 2026', 'grado 9 2026', 'grado 10 2026', 'grado 11 2026'],
-    answer: buildTuitionKnowledge(
-      'grados 7°, 8°, 9°, 10° y 11°',
-      TUITION_FEES_2026.septimo,
-    ),
   },
   {
     id: 'cronograma-2026',

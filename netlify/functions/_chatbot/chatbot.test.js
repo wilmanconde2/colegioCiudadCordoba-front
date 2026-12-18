@@ -39,39 +39,39 @@ test('la función recibe historial y resuelve referencias de seguimiento', async
   assert.match(body.answer, /wa\.me\/573104280125/);
 });
 
-test('el endpoint responde costos vigentes y seguimientos sin invocar proveedores externos', async (t) => {
+test('el endpoint limita los costos a 2027 en consultas y seguimientos sin llamar IA', async (t) => {
   const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('Unexpected external request');
   });
   const current = await request({ message: '¿Cuánto cuesta la matrícula?' });
-  const historicalDetails = await request({ message: '¿Qué incluye la matrícula en 2026?' });
-  const followUp = await request({
+  const historical = await request({ message: '¿Cuánto cuesta la matrícula 2026?' });
+  const historicalFollowUp = await request({
     message: '¿Y la pensión?',
     history: [
       { role: 'user', text: '¿Cuánto cuesta la matrícula para grado 7 en 2026?' },
       { role: 'assistant', text: 'La respuesta anterior fue local.' },
     ],
   });
-  const chainedFollowUp = await request({
-    message: '¿Y la pensión?',
+  const explicitChange = await request({
+    message: 'Entonces dime cuánto cuesta en 2027.',
     history: [
-      { role: 'user', text: '¿Cuánto vale la pensión de séptimo en 2026?' },
-      { role: 'assistant', text: 'Pensión 2026 para grado 7°.' },
-      { role: 'user', text: '¿Y la matrícula?' },
-      { role: 'assistant', text: 'Costos de matrícula 2026.' },
+      { role: 'user', text: '¿Cuánto cuesta la matrícula para grado 7 en 2026?' },
+      { role: 'assistant', text: 'Solo dispongo de información confirmada para 2027.' },
     ],
   });
+  const dated = await request({ message: '¿Cuánto vale la matrícula 2027 el 12/12/2026?' });
 
-  assert.equal(JSON.parse(current.body).source, 'local');
-  assert.match(JSON.parse(current.body).answer, /\$407\.000/);
-  assert.equal(JSON.parse(historicalDetails.body).source, 'local');
-  assert.match(JSON.parse(historicalDetails.body).answer, /Costos de matrícula 2026/);
-  assert.doesNotMatch(JSON.parse(historicalDetails.body).answer, /\$407\.000/);
-  assert.equal(JSON.parse(followUp.body).source, 'local');
-  assert.match(JSON.parse(followUp.body).answer, /Pensión 2026 para grado 7°/);
-  assert.equal(JSON.parse(chainedFollowUp.body).source, 'local');
-  assert.match(JSON.parse(chainedFollowUp.body).answer, /Pensión 2026 para grado 7°/);
-  assert.doesNotMatch(JSON.parse(chainedFollowUp.body).answer, /Pensiones 2027/);
+  for (const response of [current, historical, historicalFollowUp, explicitChange, dated]) {
+    assert.equal(response.statusCode, 200);
+    assert.equal(JSON.parse(response.body).source, 'local');
+  }
+  assert.match(JSON.parse(current.body).answer, /Matrícula ordinaria: \$407\.000/);
+  assert.match(JSON.parse(historical.body).answer, /únicamente de información de costos educativos confirmada para el año lectivo 2027/i);
+  assert.doesNotMatch(JSON.parse(historical.body).answer, /\$\d/);
+  assert.match(JSON.parse(historicalFollowUp.body).answer, /únicamente de información de costos educativos confirmada para el año lectivo 2027/i);
+  assert.doesNotMatch(JSON.parse(historicalFollowUp.body).answer, /\$\d|Pensiones 2027/);
+  assert.match(JSON.parse(explicitChange.body).answer, /Matrícula ordinaria: \$407\.000/);
+  assert.match(JSON.parse(dated.body).answer, /extraordinaria: \$446\.113/);
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 

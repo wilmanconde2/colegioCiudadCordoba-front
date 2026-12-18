@@ -1,3 +1,5 @@
+import { ADMISSIONS_2027 } from '../../../src/shared/institutional-data.js';
+import { getAcademicYears } from './cost-query.js';
 import {
   COORDINATORS,
   GROUP_DIRECTORS,
@@ -26,8 +28,7 @@ const tokenize = (value = '') =>
 
 const unique = (items) => [...new Set(items.filter(Boolean))];
 
-const isYearScopedCostEntry = (entry) =>
-  /costos educativos 2027|matricula 2026|pension .*2026/i.test(entry.title);
+const isYearScopedCostEntry = (entry) => entry.id === 'costos-educativos-2027';
 
 const getSearchText = (message, history = []) => {
   const recentHistory = Array.isArray(history)
@@ -254,19 +255,13 @@ export const retrieveRelevantContext = (
   const baseSearchText = getSearchText(message, history);
   const intents = detectSemanticIntents(baseSearchText);
   const searchText = expandSearchText(baseSearchText, intents);
-  const requestedYears = [...new Set((message || '').match(/\b20\d{2}\b/g) ?? [])];
-  const requestedCostYear =
-    /matr[ií]cula|inscripci[oó]n|pensi[oó]n|mensualidad|costos educativos/i.test(message || '') &&
-    requestedYears.length === 1 &&
-    ['2026', '2027'].includes(requestedYears[0])
-      ? requestedYears[0]
-      : null;
+  const costIntent = /matr[ií]cula|inscripci[oó]n|pensi[oó]n|mensualidad|costos|tarifas|precios|valores/i.test(baseSearchText);
+  const requestedYears = costIntent ? getAcademicYears(baseSearchText) : [];
+  const canIncludeCurrentCosts = requestedYears.length === 0 ||
+    (requestedYears.length === 1 && requestedYears[0] === String(ADMISSIONS_2027.year));
 
   const entries = KNOWLEDGE_ENTRIES
-    .filter((entry) => {
-      if (!requestedCostYear || !isYearScopedCostEntry(entry)) return true;
-      return entry.title.includes(requestedCostYear);
-    })
+    .filter((entry) => !isYearScopedCostEntry(entry) || !costIntent || canIncludeCurrentCosts)
     .map((entry) => ({
     entry,
     score: scoreKnowledgeEntry(entry, searchText, intents),
