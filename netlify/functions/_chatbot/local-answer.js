@@ -11,7 +11,10 @@ import {
 import {
   ADMISSIONS_2027,
   ENROLLMENT_2026,
+  ENROLLMENT_2027,
   TUITION_FEES_2026,
+  TUITION_GROUPS_2027,
+  TUITION_PAYMENT_WINDOWS_2027,
 } from '../../../src/shared/institutional-data.js';
 
 const normalize = (value = '') =>
@@ -335,21 +338,57 @@ const findPsychologistAnswer = (question) => {
   return PSYCHOLOGISTS.map(psychologistToAnswer).join('\n\n');
 };
 
-const findTuitionAnswer = (question) => {
-  if (
-    !hasAny(question, [
-      'pension',
-      'mensualidad',
-      'cuota mensual',
-      'valor de la pension',
-      'cuanto vale la pension',
-      'cuanto cuesta la pension',
-    ])
-  ) {
+const getTuitionGrade = (question) => {
+  const spokenGrade = getGradeKeyFromText(question);
+  const numericGrade = question.match(/\b(?:grado\s+|(?:de|para)\s+(?:el\s+)?)(1[01]|[1-9])\b/)
+    ?? question.match(/\b(1[01]|[1-9])\s*[°º]/);
+
+  return spokenGrade ?? NUMBER_TO_GRADE[numericGrade?.[1]] ?? null;
+};
+
+const getRequestedDate = (question = '') => {
+  const clean = normalize(question);
+  const isoDate = clean.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (isoDate) {
+    const [, year, month, day] = isoDate;
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    if (date.getUTCFullYear() === Number(year) && date.getUTCMonth() === Number(month) - 1 && date.getUTCDate() === Number(day)) return `${year}-${month}-${day}`;
     return null;
   }
+  const match = clean.match(/\b(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+(20\d{2})\b/);
+  if (!match) return null;
 
-  const grade = getGradeKeyFromText(question);
+  const months = {
+    enero: 0, febrero: 1, marzo: 2, abril: 3, mayo: 4, junio: 5,
+    julio: 6, agosto: 7, septiembre: 8, setiembre: 8, octubre: 9,
+    noviembre: 10, diciembre: 11,
+  };
+  const day = Number(match[1]);
+  const month = months[match[2]];
+  const year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
+const formatSpanishDate = (isoDate) => {
+  const [year, month, day] = isoDate.split('-');
+  const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return `${Number(day)} de ${months[Number(month) - 1]} de ${year}`;
+};
+
+const buildTuitionAnswer = (question, year) => {
+  const grade = getTuitionGrade(question);
+
+  if (year === 2027) {
+    const groups = grade
+      ? [TUITION_GROUPS_2027[(GRADE_TO_NUMBER[grade] ?? 0) >= 7 ? 1 : 0]]
+      : TUITION_GROUPS_2027;
+    const lines = groups.map(({ label, amounts }) =>
+      `- ${label}: ${amounts.map((amount, index) => `${TUITION_PAYMENT_WINDOWS_2027[index]}: ${amount}`).join('; ')}.`
+    );
+    return `Pensiones 2027 (días calendario):\n${lines.join('\n')}\nFuente: /tesoreria`;
+  }
 
   if (!grade) {
     return `Pensiones 2026:
@@ -367,32 +406,78 @@ const findTuitionAnswer = (question) => {
 - Desde el día 9: ${fee.late}.`;
 };
 
-const findEnrollmentCostAnswer = (question) => {
-  const enrollmentIntent = hasAny(question, [
-    'matricula',
-    'matriculas',
-    'inscripcion',
-    'inscripciones',
-  ]);
-  const costIntent = hasAny(question, [
-    'cuanto',
-    'costo',
-    'costos',
-    'precio',
-    'valor',
-    'vale',
-    'cuesta',
-    'ordinaria',
-    'extraordinaria',
-  ]);
-
-  if (!enrollmentIntent || !costIntent) return null;
+const buildEnrollmentCostAnswer = (year, requestedDate = null, question = '') => {
+  if (year === 2027) {
+    if (requestedDate) {
+      const extraordinary = requestedDate >= ENROLLMENT_2027.extraordinaryFromISO;
+      const category = extraordinary ? 'extraordinaria' : 'ordinaria';
+      const amount = extraordinary ? ENROLLMENT_2027.extraordinary : ENROLLMENT_2027.ordinary;
+      return `Para el ${formatSpanishDate(requestedDate)}, la matrícula 2027 aplicable es ${category}: ${amount}.`;
+    }
+    if (hasAny(question, ['ordinaria']) && !hasAny(question, ['extraordinaria'])) {
+      return `Matrícula ordinaria 2027: ${ENROLLMENT_2027.ordinary}.`;
+    }
+    if (hasAny(question, ['extraordinaria']) && !hasAny(question, ['ordinaria'])) {
+      return `Matrícula extraordinaria 2027: ${ENROLLMENT_2027.extraordinary} desde el ${ENROLLMENT_2027.extraordinaryFrom}.`;
+    }
+    return `Costos de matrícula 2027:
+- Matrícula ordinaria: ${ENROLLMENT_2027.ordinary}.
+- Matrícula extraordinaria: ${ENROLLMENT_2027.extraordinary} desde el ${ENROLLMENT_2027.extraordinaryFrom}.
+- Incluye el carné estudiantil y la estampilla Procultura.`;
+  }
 
   return `Costos de matrícula 2026:
 - Matrícula ordinaria: ${ENROLLMENT_2026.ordinary}.
 - Matrícula extraordinaria: ${ENROLLMENT_2026.extraordinary}.
 - La matrícula extraordinaria aplica con recargo del 10% a partir del 13 de diciembre de 2025.
 - La estampilla Pro-cultura 1,5% y el carné estudiantil están incluidos en el costo de matrícula.`;
+};
+
+const findEducationalCostsAnswer = (question) => {
+  question = normalize(question)
+    .replace(/\bmatrcula\b/g, 'matricula')
+    .replace(/\bmatricla\b/g, 'matricula');
+  const enrollment = hasAny(question, ['matricula', 'matriculas']);
+  const application = hasAny(question, ['inscripcion', 'inscripciones']);
+  const tuition = hasAny(question, [
+    'pension', 'pensiones', 'mensualidad', 'mensualidades', 'cuota mensual',
+  ]);
+  const allCosts = hasAny(question, ['costos educativos', 'tarifas educativas']);
+  const askingCost = hasAny(question, [
+    'cuanto', 'costo', 'costos', 'precio', 'precios', 'valor', 'vale', 'cuesta',
+    'tarifa', 'tarifas', 'ordinaria', 'extraordinaria',
+  ]);
+  const askingIncludedInfo = hasAny(question, ['incluye', 'incluyen', 'incluido', 'incluidos']);
+  const otherEnrollmentIntent = hasAny(question, [
+    'fecha', 'fechas', 'cuando', 'cronograma', 'calendario',
+    'requisito', 'requisitos', 'documento', 'documentos', 'papeles',
+  ]);
+
+  if (!allCosts && !tuition && !((enrollment || application) && (askingCost || askingIncludedInfo))) return null;
+  // A question about dates or procedure alone should not be treated as a fee quote.
+  if (otherEnrollmentIntent && !tuition && !allCosts && !hasAny(question, [
+    'cuanto cuesta', 'cuanto vale', 'costo', 'costos', 'precio', 'valor', 'tarifa',
+  ])) return null;
+
+  const questionWithoutDates = normalize(question)
+    .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+20\d{2}\b/g, ' ')
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
+  const years = [...new Set(questionWithoutDates.match(/\b20\d{2}\b/g) ?? [])];
+  if (years.length > 1) return '¿Para qué año lectivo quieres consultar los costos? Indícame un solo año.';
+  const year = Number(years[0] ?? ADMISSIONS_2027.year);
+  if (year !== 2026 && year !== ADMISSIONS_2027.year) {
+    return `No tengo costos educativos confirmados para el año lectivo ${year}. Consulta /inscripciones o /tesoreria.`;
+  }
+
+  const answers = [];
+  if (application || (allCosts && year === ADMISSIONS_2027.year)) {
+    answers.push(year === ADMISSIONS_2027.year
+      ? `Inscripción 2027: ${ADMISSIONS_2027.enrollmentFee}. Es un trámite distinto de la matrícula. Consulta ${ADMISSIONS_2027.pagePath}.`
+      : 'No tengo confirmado el valor de inscripción para 2026.');
+  }
+  if (enrollment || allCosts) answers.push(buildEnrollmentCostAnswer(year, getRequestedDate(question), question));
+  if (tuition || allCosts) answers.push(buildTuitionAnswer(question, year));
+  return answers.join('\n\n');
 };
 
 const isSynthesisOrRelationshipIntent = (question = '') => {
@@ -493,21 +578,30 @@ const findKnowledgeAnswer = (question) => {
     'once',
   ]);
 
-  const scored = KNOWLEDGE_ENTRIES.map((entry) => {
-    const matches = entry.keywords
-      .map(normalize)
-      .filter(Boolean)
-      .filter((keyword) => {
-        const words = keyword.split(' ');
-        if (words.length === 1 && ignoredSingleKeywords.has(keyword)) return false;
-        return containsPhrase(question, keyword);
-      });
+  const questionWithoutDates = normalize(question)
+    .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+20\d{2}\b/g, ' ')
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
+  const years = [...new Set(questionWithoutDates.match(/\b20\d{2}\b/g) ?? [])];
+  const requestedYear = years.length === 1 ? years[0] : null;
+  const isCostEntry = (entry) => /costos educativos 2027|matricula 2026|pension .*2026/i.test(entry.title);
 
-    return {
-      entry,
-      score: matches.reduce((total, keyword) => total + keyword.length, 0),
-    };
-  })
+  const scored = KNOWLEDGE_ENTRIES
+    .filter((entry) => !requestedYear || !isCostEntry(entry) || entry.title.includes(requestedYear))
+    .map((entry) => {
+      const matches = entry.keywords
+        .map(normalize)
+        .filter(Boolean)
+        .filter((keyword) => {
+          const words = keyword.split(' ');
+          if (words.length === 1 && ignoredSingleKeywords.has(keyword)) return false;
+          return containsPhrase(question, keyword);
+        });
+
+      return {
+        entry,
+        score: matches.reduce((total, keyword) => total + keyword.length, 0),
+      };
+    })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score);
 
@@ -537,6 +631,42 @@ const historyToText = (history = []) =>
     .map((message) => message?.text || '')
     .filter(Boolean)
     .join(' ');
+
+const resolveCostFollowUp = (question, history = []) => {
+  const clean = normalize(question);
+  const categories = ['matricula', 'matriculas', 'inscripcion', 'inscripciones', 'pension', 'pensiones', 'mensualidad', 'mensualidades'];
+  const yearsInQuestion = clean.match(/\b20\d{2}\b/g) ?? [];
+  if (yearsInQuestion.length || !hasAny(clean, categories) || clean.split(' ').length > 8) return null;
+  if (hasAny(clean, ['requisito', 'requisitos', 'documento', 'documentos', 'fecha', 'fechas', 'procedimiento', 'pagar', 'pagos'])) return null;
+
+  const previousRequests = [...history]
+    .reverse()
+    .filter((item) => item?.role === 'user' && typeof item.text === 'string')
+    .map((item) => item.text.split(/[.!?]/, 1)[0]);
+  let previousRequest = null;
+  let previous = '';
+  for (const request of previousRequests) {
+    const cleanRequest = normalize(request)
+      .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+20\d{2}\b/g, ' ');
+    const hasPreviousCategory = hasAny(cleanRequest, categories);
+    const hasPreviousCostIntent = hasAny(cleanRequest, ['cuanto', 'costo', 'costos', 'precio', 'valor', 'vale', 'cuesta', 'tarifa']);
+    if (hasPreviousCategory && hasPreviousCostIntent) {
+      previousRequest = request;
+      previous = cleanRequest;
+      break;
+    }
+    if (!hasPreviousCategory) break;
+  }
+  if (!previousRequest) return null;
+
+  const years = [...new Set(previous.match(/\b20\d{2}\b/g) ?? [])];
+  const yearContext = years.length ? ` ${years.join(' ')}` : '';
+  const gradeMatch = previous.match(/\b(?:grado\s+)?(?:jardin|prejardin|preescolar|transicion|primero|segundo|tercero|cuarto|quinto|sexto|septimo|octavo|noveno|decimo|once|1[01]|[1-9])(?:\s*[°º])?\b/);
+  const gradeContext = !getTuitionGrade(question) && gradeMatch ? ` ${gradeMatch[0]}` : '';
+  const previousDate = getRequestedDate(previousRequest);
+  const dateContext = hasAny(clean, ['matricula', 'matriculas']) && previousDate ? ` ${previousDate}` : '';
+  return `${question}${yearContext}${gradeContext}${dateContext}`;
+};
 
 const createWhatsAppLink = (number, message) =>
   `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
@@ -618,13 +748,15 @@ export const getLocalAnswer = (question = '', history = []) => {
     ? `${question} ${conversationContext}`
     : question;
 
+  const costFollowUp = resolveCostFollowUp(question, history);
+  const costsAnswer = findEducationalCostsAnswer(costFollowUp ?? question);
+  if (costsAnswer) return costsAnswer;
+
   const admissions2027Intent =
     containsPhrase(question, '2027') &&
     hasAny(question, [
       'inscripcion',
       'inscripciones',
-      'matricula',
-      'matriculas',
       'cupo',
       'cupos',
       'ano lectivo',
@@ -632,10 +764,18 @@ export const getLocalAnswer = (question = '', history = []) => {
 
   const enrollmentRequirementsIntent =
     hasAny(question, ['requisito', 'requisitos', 'documento', 'documentos', 'papeles', 'que necesito']) &&
-    hasAny(question, ['matricula', 'matriculas', 'inscripcion', 'inscripciones']);
+    hasAny(question, ['inscripcion', 'inscripciones']);
 
   if (enrollmentRequirementsIntent) {
     return buildAdmissionsRequirementsAnswer();
+  }
+
+  if (
+    hasAny(question, ['matricula', 'matriculas']) &&
+    !hasAny(question, ['2026']) &&
+    hasAny(question, ['2027', 'cuando', 'fecha', 'fechas', 'requisito', 'requisitos', 'documento', 'documentos', 'papeles', 'que necesito', 'cobertura'])
+  ) {
+    return 'Para confirmar fechas y documentos de matrícula, consulta el aviso oficial en /tesoreria o comunícate con Secretaría por el WhatsApp institucional 3104280125.';
   }
 
   if (admissions2027Intent) {
@@ -778,12 +918,6 @@ export const getLocalAnswer = (question = '', history = []) => {
 
   const namedTeacher = findTeacherByName(question);
   if (namedTeacher) return teacherToAnswer(namedTeacher);
-
-  const enrollmentAnswer = findEnrollmentCostAnswer(question);
-  if (enrollmentAnswer) return enrollmentAnswer;
-
-  const tuitionAnswer = findTuitionAnswer(question);
-  if (tuitionAnswer) return tuitionAnswer;
 
   const teacherIntent = teacherRoleIntent || hasAny(question, [
     'quien atiende',
