@@ -447,12 +447,13 @@ const findEducationalCostsAnswer = (question) => {
     'cuanto', 'costo', 'costos', 'precio', 'precios', 'valor', 'vale', 'cuesta',
     'tarifa', 'tarifas', 'ordinaria', 'extraordinaria',
   ]);
+  const askingIncludedInfo = hasAny(question, ['incluye', 'incluyen', 'incluido', 'incluidos']);
   const otherEnrollmentIntent = hasAny(question, [
     'fecha', 'fechas', 'cuando', 'cronograma', 'calendario',
     'requisito', 'requisitos', 'documento', 'documentos', 'papeles',
   ]);
 
-  if (!allCosts && !tuition && !((enrollment || application) && askingCost)) return null;
+  if (!allCosts && !tuition && !((enrollment || application) && (askingCost || askingIncludedInfo))) return null;
   // A question about dates or procedure alone should not be treated as a fee quote.
   if (otherEnrollmentIntent && !tuition && !allCosts && !hasAny(question, [
     'cuanto cuesta', 'cuanto vale', 'costo', 'costos', 'precio', 'valor', 'tarifa',
@@ -577,21 +578,30 @@ const findKnowledgeAnswer = (question) => {
     'once',
   ]);
 
-  const scored = KNOWLEDGE_ENTRIES.map((entry) => {
-    const matches = entry.keywords
-      .map(normalize)
-      .filter(Boolean)
-      .filter((keyword) => {
-        const words = keyword.split(' ');
-        if (words.length === 1 && ignoredSingleKeywords.has(keyword)) return false;
-        return containsPhrase(question, keyword);
-      });
+  const questionWithoutDates = normalize(question)
+    .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+20\d{2}\b/g, ' ')
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
+  const years = [...new Set(questionWithoutDates.match(/\b20\d{2}\b/g) ?? [])];
+  const requestedYear = years.length === 1 ? years[0] : null;
+  const isCostEntry = (entry) => /costos educativos 2027|matricula 2026|pension .*2026/i.test(entry.title);
 
-    return {
-      entry,
-      score: matches.reduce((total, keyword) => total + keyword.length, 0),
-    };
-  })
+  const scored = KNOWLEDGE_ENTRIES
+    .filter((entry) => !requestedYear || !isCostEntry(entry) || entry.title.includes(requestedYear))
+    .map((entry) => {
+      const matches = entry.keywords
+        .map(normalize)
+        .filter(Boolean)
+        .filter((keyword) => {
+          const words = keyword.split(' ');
+          if (words.length === 1 && ignoredSingleKeywords.has(keyword)) return false;
+          return containsPhrase(question, keyword);
+        });
+
+      return {
+        entry,
+        score: matches.reduce((total, keyword) => total + keyword.length, 0),
+      };
+    })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score);
 
@@ -629,14 +639,25 @@ const resolveCostFollowUp = (question, history = []) => {
   if (yearsInQuestion.length || !hasAny(clean, categories) || clean.split(' ').length > 8) return null;
   if (hasAny(clean, ['requisito', 'requisitos', 'documento', 'documentos', 'fecha', 'fechas', 'procedimiento', 'pagar', 'pagos'])) return null;
 
-  const previousUserQuestion = [...history]
+  const previousRequests = [...history]
     .reverse()
-    .find((item) => item?.role === 'user' && typeof item.text === 'string')?.text;
-  if (!previousUserQuestion) return null;
-  const previousRequest = previousUserQuestion.split(/[.!?]/, 1)[0];
-  const previous = normalize(previousRequest)
-    .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+20\d{2}\b/g, ' ');
-  if (!hasAny(previous, categories) || !hasAny(previous, ['cuanto', 'costo', 'costos', 'precio', 'valor', 'vale', 'cuesta', 'tarifa'])) return null;
+    .filter((item) => item?.role === 'user' && typeof item.text === 'string')
+    .map((item) => item.text.split(/[.!?]/, 1)[0]);
+  let previousRequest = null;
+  let previous = '';
+  for (const request of previousRequests) {
+    const cleanRequest = normalize(request)
+      .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+20\d{2}\b/g, ' ');
+    const hasPreviousCategory = hasAny(cleanRequest, categories);
+    const hasPreviousCostIntent = hasAny(cleanRequest, ['cuanto', 'costo', 'costos', 'precio', 'valor', 'vale', 'cuesta', 'tarifa']);
+    if (hasPreviousCategory && hasPreviousCostIntent) {
+      previousRequest = request;
+      previous = cleanRequest;
+      break;
+    }
+    if (!hasPreviousCategory) break;
+  }
+  if (!previousRequest) return null;
 
   const years = [...new Set(previous.match(/\b20\d{2}\b/g) ?? [])];
   const yearContext = years.length ? ` ${years.join(' ')}` : '';

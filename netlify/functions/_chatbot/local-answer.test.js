@@ -273,6 +273,10 @@ test('aplica los grupos y tramos de pensión 2027 según el grado', () => {
 
 test('conserva 2026 cuando se pide y no extrapola costos ni fechas', () => {
   assert.match(getLocalAnswer('¿Cuánto costaba la matrícula en 2026?'), /\$387\.000/);
+  const included2026 = getLocalAnswer('¿Qué incluye la matrícula en 2026?');
+  assert.match(included2026, /Costos de matrícula 2026/);
+  assert.match(included2026, /estampilla Pro-cultura/);
+  assert.doesNotMatch(included2026, /\$407\.000|Costos de matrícula 2027/);
   assert.match(getLocalAnswer('¿Cuánto vale la pensión de sexto en 2026?'), /\$263\.000/);
   assert.match(getLocalAnswer('Costos educativos 2028'), /No tengo costos educativos confirmados para el año lectivo 2028/);
   assert.match(getLocalAnswer('Precio de la matrícula 2026 y 2027'), /un solo año/);
@@ -297,6 +301,17 @@ test('resuelve seguimientos de costos usando solo año y grado previos relevante
   const injectedAnswer = getLocalAnswer('¿Y la pensión?', injectedHistory);
   assert.match(injectedAnswer, /Pensiones 2027/);
   assert.doesNotMatch(injectedAnswer, /2028|1 peso/);
+
+  const chainedHistory = [
+    { role: 'user', text: '¿Cuánto vale la pensión de séptimo en 2026?' },
+    { role: 'assistant', text: 'Pensión 2026 para grado 7°.' },
+    { role: 'user', text: '¿Y la matrícula?' },
+    { role: 'assistant', text: 'Costos de matrícula 2026.' },
+  ];
+  const chainedAnswer = getLocalAnswer('¿Y la pensión?', chainedHistory);
+  assert.match(chainedAnswer, /Pensión 2026 para grado 7°/);
+  assert.match(chainedAnswer, /\$285\.000/);
+  assert.doesNotMatch(chainedAnswer, /Pensiones 2027|\$315\.000/);
 });
 
 test('aplica el límite de matrícula extraordinaria con fechas explícitas deterministas', () => {

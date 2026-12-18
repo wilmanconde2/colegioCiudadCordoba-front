@@ -44,6 +44,7 @@ test('el endpoint responde costos vigentes y seguimientos sin invocar proveedore
     throw new Error('Unexpected external request');
   });
   const current = await request({ message: '¿Cuánto cuesta la matrícula?' });
+  const historicalDetails = await request({ message: '¿Qué incluye la matrícula en 2026?' });
   const followUp = await request({
     message: '¿Y la pensión?',
     history: [
@@ -51,11 +52,26 @@ test('el endpoint responde costos vigentes y seguimientos sin invocar proveedore
       { role: 'assistant', text: 'La respuesta anterior fue local.' },
     ],
   });
+  const chainedFollowUp = await request({
+    message: '¿Y la pensión?',
+    history: [
+      { role: 'user', text: '¿Cuánto vale la pensión de séptimo en 2026?' },
+      { role: 'assistant', text: 'Pensión 2026 para grado 7°.' },
+      { role: 'user', text: '¿Y la matrícula?' },
+      { role: 'assistant', text: 'Costos de matrícula 2026.' },
+    ],
+  });
 
   assert.equal(JSON.parse(current.body).source, 'local');
   assert.match(JSON.parse(current.body).answer, /\$407\.000/);
+  assert.equal(JSON.parse(historicalDetails.body).source, 'local');
+  assert.match(JSON.parse(historicalDetails.body).answer, /Costos de matrícula 2026/);
+  assert.doesNotMatch(JSON.parse(historicalDetails.body).answer, /\$407\.000/);
   assert.equal(JSON.parse(followUp.body).source, 'local');
   assert.match(JSON.parse(followUp.body).answer, /Pensión 2026 para grado 7°/);
+  assert.equal(JSON.parse(chainedFollowUp.body).source, 'local');
+  assert.match(JSON.parse(chainedFollowUp.body).answer, /Pensión 2026 para grado 7°/);
+  assert.doesNotMatch(JSON.parse(chainedFollowUp.body).answer, /Pensiones 2027/);
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
